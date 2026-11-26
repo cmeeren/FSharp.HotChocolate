@@ -84,19 +84,19 @@ gh run watch $runId --repo $repo --exit-status
      `--skip-duplicate`, so a successful step can still mean the package already existed and was skipped. Inspect the
      fresh run logs; if the push was skipped as a duplicate, the push logs are unavailable, or NuGet publication is
      unclear, stop and inspect/report before creating a GitHub Release.
-   - Verify the exact package version is visible on NuGet before creating a GitHub Release:
+   - Verify the exact package version is visible on NuGet before creating a GitHub Release. This check waits up to 20 minutes, since NuGet indexing can take over ten minutes. Where foreground commands stop before 20 minutes, as in Claude Code, run the block below as one background command and wait for its completion notice:
 
 ````powershell
 $version = "<Version>".ToLowerInvariant()
 $packageUrl = "https://api.nuget.org/v3-flatcontainer/fsharp.hotchocolate/$version/fsharp.hotchocolate.$version.nupkg"
 
-for ($attempt = 1; $attempt -le 12; $attempt++) {
+for ($attempt = 1; $attempt -le 40; $attempt++) {
     try {
-        Invoke-WebRequest -Method Head -Uri $packageUrl -UseBasicParsing | Out-Null
+        Invoke-WebRequest -Method Head -Uri $packageUrl -UseBasicParsing -TimeoutSec 15 | Out-Null
         break
     } catch {
-        if ($attempt -eq 12) { throw "NuGet package is not available: $packageUrl" }
-        Start-Sleep -Seconds 10
+        if ($attempt -eq 40) { throw "NuGet package is not available: $packageUrl" }
+        Start-Sleep -Seconds 30
     }
 }
 ````
