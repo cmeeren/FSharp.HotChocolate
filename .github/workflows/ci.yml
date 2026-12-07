@@ -27,6 +27,9 @@ jobs:
       - name: Check code format
         run: dotnet fantomas --check .
 
+      - name: Test release helper
+        run: node --test .agents/skills/release-fsharp-hotchocolate/scripts/wait-for-nuget.test.js
+
       - name: Test
         env:
           FSHARP_HOTCHOCOLATE_CAPTURE_HANG: '1'
