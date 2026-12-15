@@ -1,7 +1,7 @@
 Release notes
 ==============
 
-### Unreleased
+### 1.0.5 (2026-12-15)
 
 - Fixed multi-line descriptions of F# unions exposed as GraphQL enums, and of their cases, containing Windows line
   breaks (`\r\n`) when the assembly was built on Windows. They now use `\n` on every OS, like other descriptions from
