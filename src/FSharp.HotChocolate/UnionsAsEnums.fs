@@ -2,6 +2,7 @@
 
 open System
 open System.Collections.Concurrent
+open System.Collections.Generic
 open System.IO
 open System.Reflection
 open System.Xml
@@ -14,16 +15,43 @@ open HotChocolate.Types.Descriptors
 open HotChocolate.Types.Descriptors.Configurations
 
 
+module internal XmlDocumentation =
+
+
+    /// Removes CR like Hot Chocolate's own XML documentation provider does, so that descriptions don't depend on the
+    /// OS that built the assembly (the F# compiler writes CRLF on Windows).
+    let private normalizeSummary (text: string) =
+        text.Replace("\r", "").Replace("\n ", "\n").Trim()
+
+
+    let private loadSummaries (xmlFileName: string) : IReadOnlyDictionary<string, string> =
+        let xml = XmlDocument()
+        xml.Load(xmlFileName)
+        let summaries = Dictionary<string, string>(StringComparer.Ordinal)
+
+        for memberNode in xml.SelectNodes("/doc/members/member") |> Seq.cast<XmlNode> do
+            match memberNode.Attributes["name"], memberNode.SelectSingleNode("summary") with
+            | null, _
+            | _, null -> ()
+            | name, summary -> summaries.TryAdd(name.Value, normalizeSummary summary.InnerText) |> ignore
+
+        summaries
+
+
+    let private summariesByFile =
+        ConcurrentDictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+
+
+    /// Returns the normalized summary of the given member in the given XML documentation file. Each file is parsed
+    /// once per process.
+    let tryGetSummary (xmlFileName: string) (memberName: string) : string option =
+        match summariesByFile.GetOrAdd(xmlFileName, (fun path -> loadSummaries path)).TryGetValue(memberName) with
+        | true, summary -> Some summary
+        | false, _ -> None
+
+
 [<AutoOpen>]
 module private UnionsAsEnumsHelpers =
-
-
-    let loadXmlFile =
-        Reflection.memoizeRefEq (fun (path: string) ->
-            let xml = XmlDocument()
-            xml.Load(path)
-            xml
-        )
 
 
     let getXmlDocumentationFile (assembly: Assembly) : string option =
@@ -33,15 +61,8 @@ module private UnionsAsEnumsHelpers =
 
 
     let tryGetXmlSummary (assembly: Assembly) memberName =
-        match getXmlDocumentationFile assembly with
-        | Some xmlFileName ->
-            let xpath = $"/doc/members/member[@name='{memberName}']/summary"
-
-            loadXmlFile xmlFileName
-            |> _.SelectSingleNode(xpath)
-            |> Option.ofObj
-            |> Option.map _.InnerText.Replace("\n ", "\n").Trim()
-        | None -> None
+        getXmlDocumentationFile assembly
+        |> Option.bind (fun xmlFileName -> XmlDocumentation.tryGetSummary xmlFileName memberName)
 
 
     let getXmlDocComment (case: UnionCaseInfo) : string option =

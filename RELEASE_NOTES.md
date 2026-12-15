@@ -1,6 +1,17 @@
 Release notes
 ==============
 
+### Unreleased
+
+- Fixed multi-line descriptions of F# unions exposed as GraphQL enums, and of their cases, containing Windows line
+  breaks (`\r\n`) when the assembly was built on Windows. They now use `\n` on every OS, like other descriptions from
+  XML documentation. With Hot Chocolate 16.8 and later, such descriptions no longer print as escaped strings in the
+  schema.
+- Fixed schema building failing for F# unions exposed as GraphQL enums when the name of the union, a case, or an
+  enclosing module or type contains an apostrophe and the assembly has an XML documentation file.
+- Reduced memory use and schema-building time for F# unions exposed as GraphQL enums when the assembly has an XML
+  documentation file.
+
 ### 1.0.4 (2026-09-22)
 
 - Fixed F# unions in manually constructed pagination connections failing to resolve through `nodes` and `edges.node`,

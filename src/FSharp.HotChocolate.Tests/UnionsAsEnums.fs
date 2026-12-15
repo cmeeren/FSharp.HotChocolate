@@ -507,6 +507,55 @@ let ``Schema is expected`` () =
 
 
 [<Fact>]
+let ``XML doc summaries use LF line breaks when the XML documentation file uses CRLF`` () =
+    // The F# compiler writes the XML documentation file with CRLF on Windows, so this test writes one explicitly
+    // instead of relying on the OS that builds the tests.
+    let xml =
+        [
+            """<?xml version="1.0" encoding="utf-8"?>"""
+            "<doc>"
+            "<members>"
+            """<member name="T:Test.MyUnion.A">"""
+            "<summary>"
+            " First line."
+            " Second line."
+            "</summary>"
+            "</member>"
+            """<member name="T:Test.MyUnion'.B">"""
+            "<summary>"
+            " Name with apostrophe."
+            "</summary>"
+            "</member>"
+            "</members>"
+            "</doc>"
+        ]
+        |> String.concat "\r\n"
+
+    let path = IO.Path.Combine(IO.Path.GetTempPath(), $"{Guid.NewGuid():N}.xml")
+    IO.File.WriteAllText(path, xml)
+
+    try
+        Assert.Equal(Some "First line.\nSecond line.", XmlDocumentation.tryGetSummary path "T:Test.MyUnion.A")
+        Assert.Equal(Some "Name with apostrophe.", XmlDocumentation.tryGetSummary path "T:Test.MyUnion'.B")
+        Assert.Equal(None, XmlDocumentation.tryGetSummary path "T:Test.MyUnion.C")
+    finally
+        IO.File.Delete path
+
+
+[<Fact>]
+let ``Multi-line union case descriptions use LF line breaks`` () =
+    task {
+        let! result =
+            builder.ExecuteRequestAsync("""query { __type(name: "MyUnion") { enumValues { description } } }""")
+
+        let json = result.ToJson()
+
+        Assert.DoesNotContain("\"errors\"", json)
+        Assert.Contains("\"This has a doc string.\\nIt has a line break.\"", json)
+    }
+
+
+[<Fact>]
 let ``Descriptor rejects union cases with fields`` () =
     let ex =
         Assert.Throws<InvalidOperationException>(fun () -> FSharpUnionAsEnumDescriptor<InvalidEnumUnion>() |> ignore)
